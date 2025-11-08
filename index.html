@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image to PNG Converter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            position: relative;
+            overflow-x: hidden;
+        }
+        /* Background Gradient */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background-image: radial-gradient(125% 125% at 50% 90%, #ffffff 40%, #14b8a6 100%);
+            background-size: 100% 100%;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        #drop-zone {
+            width: 100%;
+            height: 200px;
+            border: 2px dashed #14b8a6;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        #drop-zone.dragover {
+            background-color: rgba(20, 184, 166, 0.1);
+            border-color: #0d9488;
+        }
+        #drop-zone svg {
+            width: 50px;
+            height: 50px;
+            fill: #14b8a6;
+            margin-bottom: 10px;
+        }
+        #file-input {
+            margin-top: 15px;
+            padding: 12px 20px;
+            background-color: #14b8a6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.3s;
+        }
+        #file-input:hover {
+            background-color: #0d9488;
+        }
+        #output {
+            margin-top: 20px;
+        }
+        #loading {
+            display: none;
+            color: #14b8a6;
+            font-weight: 600;
+        }
+        #error {
+            display: none;
+            color: #dc2626;
+            font-weight: 600;
+        }
+        #png-link {
+            display: none;
+            margin-top: 15px;
+        }
+        #permanent-link {
+            color: #14b8a6;
+            text-decoration: none;
+            font-weight: 600;
+            word-break: break-all;
+        }
+        #copy-btn {
+            margin-left: 10px;
+            padding: 8px 12px;
+            background-color: #14b8a6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background-color 0.3s;
+        }
+        #copy-btn:hover {
+            background-color: #0d9488;
+        }
+        footer {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            color: #666;
+            text-align: center;
+        }
+        /* Mobile responsiveness */
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            #drop-zone {
+                height: 150px;
+            }
+            #drop-zone svg {
+                width: 40px;
+                height: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Convert Image to PNG & Get Permanent Link</h1>
+        <div id="drop-zone">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z" />
+            </svg>
+            <p>Drag & drop an image here or select below</p>
+            <input type="file" id="file-input" accept="image/*">
+        </div>
+        <div id="output">
+            <p id="loading">⏳ Uploading and converting...</p>
+            <p id="error">❌ Error: Something went wrong.</p>
+            <div id="png-link">
+                <p><strong>Permanent PNG Link:</strong></p>
+                <a id="permanent-link" href="#" target="_blank">https://example.com/image.png</a>
+                <button id="copy-btn">Copy Link</button>
+            </div>
+        </div>
+    </div>
+    <footer>
+        Made by Raj
+    </footer>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const pngLink = document.getElementById('png-link');
+        const permanentLink = document.getElementById('permanent-link');
+        const copyBtn = document.getElementById('copy-btn');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+
+        // ImgBB API details (your provided key)
+        const IMG_BB_API_KEY = 'a4e43f506a869b0dbecbd8411adb7bc0';
+
+        // Handle file input change (for mobile/select)
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                processImage(file);
+            } else {
+                showError('Please select a valid image file.');
+            }
+        });
+
+        // Prevent default drag behaviors
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        // Highlight drop zone on drag over
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, highlight, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, unhighlight, false);
+        });
+
+        function highlight(e) {
+            dropZone.classList.add('dragover');
+        }
+
+        function unhighlight(e) {
+            dropZone.classList.remove('dragover');
+        }
+
+        // Handle drop
+        dropZone.addEventListener('drop', handleDrop, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+
+            if (files.length > 0) {
+                const file = files[0];
+                if (file.type.startsWith('image/')) {
+                    processImage(file);
+                } else {
+                    showError('Please drop a valid image file.');
+                }
+            }
+        }
+
+        function processImage(file) {
+            hideMessages();
+            loading.style.display = 'block';
+
+            // Convert to PNG if needed
+            convertToPNG(file).then(pngBlob => {
+                // Upload to ImgBB
+                uploadToImgBB(pngBlob);
+            }).catch(err => {
+                showError('Error converting image: ' + err.message);
+            });
+        }
+
+        function convertToPNG(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+
+                        canvas.toBlob(function(blob) {
+                            resolve(blob);
+                        }, 'image/png');
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function uploadToImgBB(blob) {
+            const formData = new FormData();
+            formData.append('image', blob);
+
+            fetch(`https://api.imgbb.com/1/upload?key=${IMG_BB_API_KEY}`, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const link = data.data.url;
+                    permanentLink.href = link;
+                    permanentLink.textContent = link;
+                    pngLink.style.display = 'block';
+                } else {
+                    showError('Upload failed: ' + (data.error?.message || 'Unknown error'));
+                }
+            })
+            .catch(err => {
+                showError('Network error during upload: ' + err.message);
+            })
+            .finally(() => {
+                loading.style.display = 'none';
+            });
+        }
+
+        // Copy link functionality
+        copyBtn.addEventListener('click', function() {
+            const linkText = permanentLink.textContent;
+            navigator.clipboard.writeText(linkText).then(() => {
+                copyBtn.textContent = 'Copied!';
+                setTimeout(() => copyBtn.textContent = 'Copy Link', 2000);
+            }).catch(() => {
+                alert('Failed to copy link. Please copy manually.');
+            });
+        });
+
+        function showError(message) {
+            error.textContent = '❌ ' + message;
+            error.style.display = 'block';
+            loading.style.display = 'none';
+        }
+
+        function hideMessages() {
+            error.style.display = 'none';
+            pngLink.style.display = 'none';
+            loading.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
